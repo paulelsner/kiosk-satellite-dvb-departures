@@ -21,6 +21,12 @@ VVO API (`webapi.vvo-online.de/dm`), the same station data, but rendered nativel
   the API offers no expiration time, the configured `refreshInterval` (default 60 seconds) is used instead.
 - Delays and minutes come from `RealTime` where the API provides one, and from `ScheduledTime` otherwise.
 
+### Where it sends data
+
+The plugin makes a single read-only request per refresh to the official DVB / VVO departure API
+(`webapi.vvo-online.de/dm`) and sends nothing anywhere else — no accounts, no analytics, no telemetry. The only
+data sent is your configured Stop ID.
+
 ## Requirements
 
 - Kiosk Satellite **2026.12.3** or newer.
@@ -35,9 +41,18 @@ VVO API (`webapi.vvo-online.de/dm`), the same station data, but rendered nativel
 | `maxDepartures` | `6` | 1–20 | How many departures the card shows (live ones first, cancelled ones last). 6 fits the default 12×6 card; more rows need a taller card |
 | `refreshInterval` | `60` | 15–300 seconds | Fallback refresh interval when the API offers no expiration time |
 
-## How to install
+## Installation
 
-### From a release (recommended)
+### Community Plugins (Recommended)
+
+DVB Departures is listed in [Community Plugins](https://kiosksatellite.com/plugins/). Use the button below to
+open it in your Kiosk Satellite and install it.
+
+[![Install in Kiosk Satellite](https://kiosksatellite.com/img/badges/plugin-add.svg)](https://kiosksatellite.com/redirect/plugin/?repository=paulelsner/kiosk-satellite-dvb-departures)
+
+Or search for `DVB Departures` in **Settings > Plugin Manager > Browse plugins** in Kiosk Satellite.
+
+### From a release (manual)
 
 1. Open the [releases page](../../releases) and download the latest
    `dvb-departures-*.zip` (plus its `.zip.sha256`).
@@ -55,7 +70,7 @@ python3 tools/test.py      # tests
 python3 tools/build.py     # builds dist/dvb-departures-*.zip
 ```
 
-Then install the ZIP as above. Building needs Python 3, a JDK 17+ and an Android SDK with build-tools
+Then install the ZIP as in the manual path above. Building needs Python 3, a JDK 17+ and an Android SDK with build-tools
 (`platforms;android-35`, `build-tools;35.0.0`).
 
 ## How to find your station's stop ID
