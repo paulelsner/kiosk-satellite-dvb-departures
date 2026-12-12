@@ -10,6 +10,7 @@
   "description": "A native dashboard card that shows the next departures of a DVB / VVO station.",
   "author": "paulelsner",
   "license": "Apache-2.0",
+  "icon": "icon.png",
   "capabilities": [
     "dashboard.card"
   ],
