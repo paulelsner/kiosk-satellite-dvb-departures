@@ -1,0 +1,58 @@
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: 'Semantic version bump from the latest release tag'
+        required: false
+        default: 'patch'
+        type: choice
+        options:
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0 # the full tag history is how the next version is calculated
+      - name: Calculate the next version
+        id: meta
+        env:
+          BUMP: ${{ inputs.bump || 'patch' }}
+        run: |
+          python3 tools/plugin_version.py "$BUMP" > /tmp/version
+          echo "version=$(cat /tmp/version)" >> "$GITHUB_OUTPUT"
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+      - name: Install Android build tools
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Test
+        run: python3 tools/test.py
+      - name: Build
+        env:
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: python3 tools/build.py --android-platform 35 --version "$VERSION"
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          gh release create "v$VERSION" \
+            dist/*.zip \
+            dist/*.zip.sha256 \
+            dist/kiosk-satellite-plugin.json \
+            --title "v$VERSION" \
+            --notes "Release v$VERSION — built by the release workflow from ${{ github.sha }}."

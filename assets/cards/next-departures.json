@@ -1,0 +1,271 @@
+{
+  "type": "stack",
+  "children": [
+    {
+      "type": "box",
+      "position": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "clip": true,
+      "fill": "#180e04"
+    },
+    {
+      "type": "column",
+      "position": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "gap": 0,
+      "children": [
+        {
+          "type": "box",
+          "padding": [
+            7,
+            16
+          ],
+          "fill": "#ffd908",
+          "child": {
+            "type": "row",
+            "fill": true,
+            "align": "center",
+            "gap": 10,
+            "children": [
+              {
+                "type": "box",
+                "width": 26,
+                "height": 26,
+                "radius": 13,
+                "align": "center",
+                "fill": "#248004",
+                "children": [
+                  {
+                    "type": "text",
+                    "text": "H",
+                    "size": 13,
+                    "weight": "bold",
+                    "color": "#ffd908"
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "=data.schedule.name ?? 'Next Departures'",
+                "size": 18,
+                "weight": "bold",
+                "color": "#000000",
+                "max_lines": 1
+              },
+              {
+                "type": "spacer"
+              },
+              {
+                "type": "icon",
+                "icon": "mdi:refresh",
+                "size": 20,
+                "color": "#000000"
+              }
+            ]
+          }
+        },
+        {
+          "type": "column",
+          "flex": 1,
+          "fill": true,
+          "gap": 2,
+          "children": [
+            {
+              "type": "row",
+              "fill": true,
+              "align": "center",
+              "gap": 10,
+              "children": [
+                {
+                  "type": "spacer",
+                  "size": 12
+                },
+                {
+                  "type": "box",
+                  "width": 34,
+                  "align": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Linie",
+                      "size": 10,
+                      "weight": "bold",
+                      "color": "#8f8f8f"
+                    }
+                  ]
+                },
+                {
+                  "type": "column",
+                  "flex": 1,
+                  "align": "start",
+                  "justify": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Richtung",
+                      "size": 10,
+                      "weight": "bold",
+                      "color": "#8f8f8f"
+                    }
+                  ]
+                },
+                {
+                  "type": "column",
+                  "align": "end",
+                  "justify": "center",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "in Min",
+                      "size": 10,
+                      "weight": "bold",
+                      "color": "#8f8f8f"
+                    }
+                  ]
+                },
+                {
+                  "type": "spacer",
+                  "size": 22
+                }
+              ]
+            },
+            {
+              "type": "box",
+              "radius": 6,
+              "padding": [
+                8,
+                10
+              ],
+              "fill": "#4a1602",
+              "margin": [
+                0,
+                22,
+                0,
+                12
+              ],
+              "visible": "=data.schedule.error != null",
+              "child": {
+                "type": "text",
+                "text": "=data.schedule.error ?? ''",
+                "size": 12,
+                "weight": "medium",
+                "color": "#ffb42e",
+                "max_lines": 2
+              }
+            },
+            {
+              "type": "text",
+              "text": "No departures",
+              "size": 14,
+              "color": "#8f8f8f",
+              "visible": "=(data.schedule.departures ?? []).length == 0 && data.schedule.error == null"
+            },
+            {
+              "type": "repeat",
+              "items": "=data.schedule.departures ?? []",
+              "as": "dep",
+              "direction": "column",
+              "gap": 1,
+              "template": {
+                "type": "row",
+                "align": "center",
+                "gap": 10,
+                "fill": true,
+                "opacity": "=dep.cancelled ? 0.35 : 1",
+                "children": [
+                  {
+                    "type": "spacer",
+                    "size": 12
+                  },
+                  {
+                    "type": "box",
+                    "width": 34,
+                    "height": 28,
+                    "radius": 6,
+                    "align": "center",
+                    "fill": "#2a1d05",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.line",
+                        "size": 15,
+                        "weight": "bold",
+                        "color": "#ffd908"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "column",
+                    "flex": 1,
+                    "align": "start",
+                    "justify": "center",
+                    "gap": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.direction",
+                        "size": 15,
+                        "weight": "semibold",
+                        "color": "#ffb42e",
+                        "max_lines": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "Cancelled",
+                        "size": 11,
+                        "weight": "bold",
+                        "color": "#ff6b6b",
+                        "visible": "=dep.cancelled"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "column",
+                    "align": "end",
+                    "justify": "center",
+                    "gap": 0,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.minutes <= 0 ? 'Jetzt' : dep.minutes + ' Min'",
+                        "size": 16,
+                        "weight": "bold",
+                        "color": "#ffb42e",
+                        "visible": "=!dep.cancelled"
+                      },
+                      {
+                        "type": "text",
+                        "text": "='+' + dep.delayed + ' Min'",
+                        "size": 11,
+                        "weight": "bold",
+                        "color": "#ff9d2e",
+                        "visible": "=!dep.cancelled && dep.delayed > 0"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "spacer",
+                    "size": 22
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "type": "box",
+          "height": 10,
+          "fill": "#ffd908"
+        }
+      ]
+    }
+  ]
+}

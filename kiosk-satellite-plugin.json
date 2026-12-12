@@ -1,0 +1,77 @@
+{
+  "schemaVersion": 1,
+  "apiVersion": 1,
+  "id": "dvb-departures",
+  "name": "DVB Departures",
+  "version": "1.0.0",
+  "minAndroidSdk": 24,
+  "minAppVersion": "2026.12.3",
+  "entryClass": "me.jxl.kiosk.plugins.dvb.DvbDeparturesPlugin",
+  "description": "A native dashboard card that shows the next departures of a DVB / VVO station.",
+  "author": "paulelsner",
+  "license": "Apache-2.0",
+  "capabilities": [
+    "dashboard.card"
+  ],
+  "settings": [
+    {
+      "key": "stopId",
+      "type": "string",
+      "title": "Stop ID",
+      "default": "33000037",
+      "group": "Station",
+      "description": "The stop ID of the DVB / VVO station, e.g. 33000037 for Dresden Postplatz. See the README for how to find yours."
+    },
+    {
+      "key": "minMinutes",
+      "type": "number",
+      "title": "Minimum minutes",
+      "default": 0,
+      "min": 0,
+      "max": 60,
+      "step": 1,
+      "unit": "min",
+      "group": "Station",
+      "description": "Hides departures leaving in fewer than this many minutes. 0 shows every departure; set it to how long you need to reach the station, e.g. 5."
+    },
+    {
+      "key": "maxDepartures",
+      "type": "number",
+      "title": "Max departures",
+      "default": 6,
+      "min": 1,
+      "max": 20,
+      "step": 1,
+      "group": "Station",
+      "description": "How many departures the card shows, live ones first, cancelled ones last."
+    },
+    {
+      "key": "refreshInterval",
+      "type": "number",
+      "title": "Refresh interval",
+      "default": 60,
+      "min": 15,
+      "max": 300,
+      "step": 5,
+      "unit": "s",
+      "group": "Station",
+      "description": "Fallback seconds between data refreshes when the API offers no expiration time. The card refreshes at the API's suggested time otherwise (5 s minimum, 5 min maximum)."
+    }
+  ],
+  "dashboard": {
+    "cards": [
+      {
+        "key": "next-departures",
+        "name": "Next Departures",
+        "description": "The next departures of the configured DVB station.",
+        "icon": "mdi:train",
+        "group": "information",
+        "template": "cards/next-departures.json",
+        "size": {
+          "columns": 12,
+          "rows": 6
+        }
+      }
+    ]
+  }
+}
