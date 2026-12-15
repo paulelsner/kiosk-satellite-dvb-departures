@@ -104,6 +104,23 @@ public final class DvbDeparturesTest {
         Map<?, ?> only = (Map<?, ?>) ((List<?>) noPlatformData.get("departures")).get(0);
         assert !only.containsKey("platform") : only;
 
+        // Vehicle mode: pill label and color come from the raw Mot key.
+        assert "Tram".equals(first.get("pillLabel")) && "#DD0B2F".equals(first.get("pillColor")) : first;
+        Map<String, Object> bus = departure("68", "Goppeln", null, NOW + 100_000, NOW + 100_000);
+        bus.put("Mot", "CityBus");
+        Map<String, Object> busRaw = new LinkedHashMap<>(raw);
+        busRaw.put("Departures", new ArrayList<>(java.util.Collections.singletonList(bus)));
+        Map<String, Object> busData = DvbDeparturesPlugin.buildSchedule(busRaw, NOW, 6, 0);
+        Map<?, ?> busDep = (Map<?, ?>) ((List<?>) busData.get("departures")).get(0);
+        assert "BUS".equals(busDep.get("pillLabel")) && "#005E79".equals(busDep.get("pillColor")) : busDep;
+        Map<String, Object> other = departure("12", "Striesen", null, NOW + 100_000, NOW + 100_000);
+        other.put("Mot", "Ferry");
+        Map<String, Object> otherRaw = new LinkedHashMap<>(raw);
+        otherRaw.put("Departures", new ArrayList<>(java.util.Collections.singletonList(other)));
+        Map<String, Object> otherData = DvbDeparturesPlugin.buildSchedule(otherRaw, NOW, 6, 0);
+        Map<?, ?> otherDep = (Map<?, ?>) ((List<?>) otherData.get("departures")).get(0);
+        assert "Ferry".equals(otherDep.get("pillLabel")) && "#464a56".equals(otherDep.get("pillColor")) : otherDep;
+
         System.out.println("DvbDeparturesTest: ok");
     }
 
@@ -112,6 +129,7 @@ public final class DvbDeparturesTest {
         raw.put("LineName", line);
         raw.put("Direction", direction);
         raw.put("State", "InTime");
+        raw.put("Mot", "Tram");
         if (scheduled != null) raw.put("ScheduledTime", "/Date(" + scheduled + "-0000)/");
         if (real != null) raw.put("RealTime", "/Date(" + real + "-0000)/");
         if (platform != null) {

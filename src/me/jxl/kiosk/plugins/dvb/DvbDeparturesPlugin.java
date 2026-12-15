@@ -171,8 +171,12 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
                 Long real = parseTime(raw.get("RealTime"));
                 if (scheduled == null && real == null) continue;
                 Map<String, Object> departure = new LinkedHashMap<>();
+                String mode = string(raw.get("Mot"), "");
                 departure.put("line", string(raw.get("LineName"), ""));
                 departure.put("direction", string(raw.get("Direction"), ""));
+                departure.put("mode", mode);
+                departure.put("pillLabel", pillLabel(mode));
+                departure.put("pillColor", pillColor(mode));
                 Object platform = raw.get("Platform");
                 if (platform instanceof Map) {
                     String platformName = string(((Map<String, Object>) platform).get("Name"), "");
@@ -208,6 +212,25 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
         Long expiration = parseTime(root.get("ExpirationTime"));
         data.put("expiration", expiration);
         return data;
+    }
+
+    /** What the small pill above the line shows: the vehicle class in the card's own words, not the raw Mot key. */
+    static String pillLabel(String mode) {
+        if (mode == null) return "";
+        String m = mode.trim();
+        if (m.length() == 0) return "";
+        if ("Tram".equals(m)) return "Tram";
+        if ("CityBus".equals(m) || "Bus".equals(m)) return "BUS";
+        return m;
+    }
+
+    /** The official DVB badge colors: tram red, bus teal, everything else neutral slate. */
+    static String pillColor(String mode) {
+        if (mode == null) return "#464a56";
+        String m = mode.trim();
+        if ("Tram".equals(m)) return "#DD0B2F";
+        if ("CityBus".equals(m) || "Bus".equals(m)) return "#005E79";
+        return "#464a56";
     }
 
     static boolean isCancelled(String state) {
