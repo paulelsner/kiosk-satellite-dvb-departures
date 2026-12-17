@@ -3,35 +3,86 @@
   "children": [
     {
       "type": "box",
-      "position": { "left": 0, "top": 0, "right": 0, "bottom": 0 },
+      "position": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
+      "clip": true,
       "fill": "#1d2027"
     },
     {
       "type": "column",
-      "position": { "left": 0, "top": 0, "right": 0, "bottom": 0 },
+      "position": {
+        "left": 0,
+        "top": 0,
+        "right": 0,
+        "bottom": 0
+      },
       "gap": 0,
       "children": [
         {
-          "type": "row",
-          "align": "center",
-          "gap": 10,
-          "padding": [12, 16],
-          "children": [
-            {
-              "type": "box",
-              "width": 30,
-              "height": 30,
-              "radius": 15,
-              "align": "center",
-              "fill": "#95C11F",
-              "children": [
-                { "type": "text", "text": "H", "size": 15, "weight": "bold", "color": "#ffffff" }
-              ]
-            },
-            { "type": "text", "text": "=data.schedule.name ?? 'DVB'", "size": 20, "weight": "bold", "color": "#ffffff", "max_lines": 1 }
-          ]
+          "type": "box",
+          "padding": [
+            11,
+            12
+          ],
+          "child": {
+            "type": "row",
+            "align": "center",
+            "gap": 10,
+            "padding": [
+              11,
+              12
+            ],
+            "children": [
+              {
+                "type": "box",
+                "width": 36,
+                "height": 36,
+                "radius": 18,
+                "align": "center",
+                "fill": "#f0c900",
+                "children": [
+                  {
+                    "type": "box",
+                    "width": 31,
+                    "height": 31,
+                    "radius": 16,
+                    "border": "#008754",
+                    "border_width": 2.5,
+                    "align": "center",
+                    "fill": "#f0c900",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "H",
+                        "size": "=size.name * 1.25",
+                        "weight": "bold",
+                        "color": "#008754"
+                      }
+                    ]
+                  }
+                ]
+              },
+              {
+                "type": "text",
+                "text": "=sched.name ?? 'DVB'",
+                "size": "=size.name * 1.3",
+                "weight": "bold",
+                "color": "#ffffff",
+                "max_lines": 1
+              }
+            ],
+            "fill": true
+          }
         },
-        { "type": "box", "height": 1, "fill": "#2a2e38" },
+        {
+          "type": "box",
+          "height": 1,
+          "fill": "#2a2e38"
+        },
         {
           "type": "column",
           "flex": 1,
@@ -42,14 +93,23 @@
               "type": "row",
               "align": "center",
               "gap": 8,
-              "padding": [7, 14],
               "children": [
                 {
+                  "type": "spacer",
+                  "size": 12
+                },
+                {
                   "type": "box",
-                  "width": 86,
+                  "width": 76,
                   "align": "center",
                   "children": [
-                    { "type": "text", "text": "Linie", "size": 9, "weight": "bold", "color": "#8f95a3" }
+                    {
+                      "type": "text",
+                      "text": "Linie",
+                      "size": "=size.name * 0.62",
+                      "weight": "bold",
+                      "color": "#8f95a3"
+                    }
                   ]
                 },
                 {
@@ -57,117 +117,215 @@
                   "flex": 1,
                   "align": "start",
                   "children": [
-                    { "type": "text", "text": "Richtung", "size": 9, "weight": "bold", "color": "#8f95a3" }
+                    {
+                      "type": "text",
+                      "text": "Richtung",
+                      "size": "=size.name * 0.62",
+                      "weight": "bold",
+                      "color": "#8f95a3"
+                    }
+                  ]
+                },
+                {
+                  "type": "box",
+                  "width": 40,
+                  "align": "right",
+                  "visible": "=config.show_platform",
+                  "children": [
+                    {
+                      "type": "text",
+                      "text": "Steig",
+                      "size": "=size.name * 0.62",
+                      "weight": "bold",
+                      "color": "#8f95a3"
+                    }
                   ]
                 },
                 {
                   "type": "box",
                   "width": 50,
-                  "align": "end",
+                  "align": "right",
                   "children": [
-                    { "type": "text", "text": "in Min", "size": 9, "weight": "bold", "color": "#8f95a3" }
+                    {
+                      "type": "text",
+                      "text": "in Min",
+                      "size": "=size.name * 0.62",
+                      "weight": "bold",
+                      "color": "#8f95a3"
+                    }
                   ]
+                },
+                {
+                  "type": "spacer",
+                  "size": 12
                 }
-              ]
+              ],
+              "fill": true
             },
-            { "type": "box", "height": 1, "fill": "#2a2e38" },
+            {
+              "type": "box",
+              "height": 1,
+              "fill": "#2a2e38"
+            },
             {
               "type": "box",
               "radius": 8,
-              "margin": [6, 14, 6, 14],
-              "visible": "=data.schedule.error != null",
+              "margin": [
+                6,
+                12,
+                6,
+                12
+              ],
+              "visible": "=sched.error != null",
               "fill": "#3a1010",
-              "padding": [8, 12],
+              "padding": [
+                8,
+                12
+              ],
               "child": {
                 "type": "text",
-                "text": "=data.schedule.error ?? ''",
-                "size": 12,
+                "text": "=sched.error ?? ''",
+                "size": "=size.name * 0.83",
                 "weight": "medium",
                 "color": "#ff8a80",
                 "max_lines": 2
               }
             },
             {
-              "type": "text",
-              "margin": [10, 14, 10, 14],
-              "visible": "=(data.schedule.departures ?? []).length == 0 && data.schedule.error == null",
-              "text": "No departures",
-              "size": 14,
-              "color": "#6f7480"
+              "type": "box",
+              "margin": [
+                10,
+                12,
+                10,
+                12
+              ],
+              "child": {
+                "type": "text",
+                "text": "No departures",
+                "size": "=size.name * 0.97",
+                "color": "#6f7480"
+              },
+              "visible": "=len(shown) == 0 && sched.error == null"
             },
             {
               "type": "repeat",
-              "items": "=data.schedule.departures ?? []",
+              "items": "=shown",
               "as": "dep",
               "direction": "column",
-              "gap": 0,
+              "gap": 6,
               "template": {
-                "type": "column",
-                "gap": 0,
+                "type": "row",
+                "align": "center",
+                "gap": 8,
+                "fill": true,
+                "opacity": "=dep.cancelled ? 0.35 : 1",
                 "children": [
                   {
-                    "type": "row",
+                    "type": "spacer",
+                    "size": 12
+                  },
+                  {
+                    "type": "box",
+                    "width": 34,
+                    "height": 34,
+                    "radius": "=dep.pillCircle ? 17 : 5",
                     "align": "center",
-                    "gap": 8,
-                    "fill": true,
-                    "padding": [7, 14],
-                    "opacity": "=dep.cancelled ? 0.35 : 1",
+                    "fill": "=dep.pillColor",
                     "children": [
                       {
-                        "type": "box",
-                        "width": 44,
-                        "height": 24,
-                        "radius": 5,
-                        "align": "center",
-                        "fill": "=dep.pillColor",
-                        "children": [
-                          { "type": "text", "text": "=dep.pillLabel", "size": 10, "weight": "bold", "color": "#ffffff" }
-                        ]
-                      },
-                      {
-                        "type": "box",
-                        "width": 34,
-                        "align": "center",
-                        "children": [
-                          { "type": "text", "text": "=dep.line", "size": 17, "weight": "bold", "color": "#ffffff" }
-                        ]
-                      },
-                      {
-                        "type": "column",
-                        "flex": 1,
-                        "align": "start",
-                        "gap": 1,
-                        "children": [
-                          { "type": "text", "text": "=dep.direction", "size": 15, "weight": "semibold", "color": "#ffffff", "max_lines": 1 },
-                          { "type": "text", "text": "Cancelled", "size": 10, "weight": "bold", "color": "#ff8a80", "visible": "=dep.cancelled" }
-                        ]
-                      },
-                      {
-                        "type": "column",
-                        "gap": 0,
-                        "align": "end",
-                        "children": [
-                          {
-                            "type": "text",
-                            "text": "=dep.minutes <= 0 ? 'Jetzt' : dep.minutes",
-                            "size": 19,
-                            "weight": "bold",
-                            "color": "#FDC400",
-                            "visible": "=!dep.cancelled"
-                          },
-                          {
-                            "type": "text",
-                            "text": "='+' + dep.delayed + ' Min'",
-                            "size": 10,
-                            "weight": "bold",
-                            "color": "#ff8a80",
-                            "visible": "=!dep.cancelled && dep.delayed > 0"
-                          }
-                        ]
+                        "type": "text",
+                        "text": "=dep.pillLabel",
+                        "size": "=dep.pillLabel == 'S' ? size.name * 1.5 : size.name * 0.7",
+                        "weight": "bold",
+                        "color": "#ffffff"
                       }
                     ]
                   },
-                  { "type": "box", "height": 1, "margin": [0, 14, 6, 14], "fill": "#262a33" }
+                  {
+                    "type": "box",
+                    "width": 34,
+                    "align": "center",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.line",
+                        "size": "=size.name * 1.2",
+                        "weight": "bold",
+                        "color": "#ffffff"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "column",
+                    "flex": 1,
+                    "align": "start",
+                    "gap": 1,
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.direction",
+                        "size": "=size.name * 1.05",
+                        "weight": "semibold",
+                        "color": "#ffffff",
+                        "max_lines": 1
+                      },
+                      {
+                        "type": "text",
+                        "text": "Cancelled",
+                        "size": "=size.name * 0.7",
+                        "weight": "bold",
+                        "color": "#ff8a80",
+                        "visible": "=dep.cancelled"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "width": 40,
+                    "align": "right",
+                    "visible": "=config.show_platform && dep.platform != null",
+                    "children": [
+                      {
+                        "type": "text",
+                        "text": "=dep.platform",
+                        "size": "=size.name * 0.9",
+                        "weight": "semibold",
+                        "color": "#9B8F5C"
+                      }
+                    ]
+                  },
+                  {
+                    "type": "box",
+                    "width": 50,
+                    "align": "right",
+                    "child": {
+                      "type": "column",
+                      "gap": 0,
+                      "align": "end",
+                      "children": [
+                        {
+                          "type": "text",
+                          "text": "=dep.minutes <= 0 ? 'Jetzt' : dep.minutes",
+                          "size": "=size.name * 1.3",
+                          "weight": "bold",
+                          "color": "#FDC400",
+                          "visible": "=!dep.cancelled"
+                        },
+                        {
+                          "type": "text",
+                          "text": "='+' + dep.delayed + ' Min'",
+                          "size": "=size.name * 0.7",
+                          "weight": "bold",
+                          "color": "#ff8a80",
+                          "visible": "=!dep.cancelled && dep.delayed > 0"
+                        }
+                      ]
+                    }
+                  },
+                  {
+                    "type": "spacer",
+                    "size": 12
+                  }
                 ]
               }
             }
@@ -183,18 +341,51 @@
               "align": "center",
               "gap": 8,
               "fill": true,
-              "padding": [0, 14],
               "children": [
-                { "type": "icon", "icon": "mdi:clock-outline", "size": 13, "color": "#000000" },
-                { "type": "text", "text": "=data.schedule.updated", "size": 12, "weight": "bold", "color": "#000000" },
-                { "type": "spacer" },
-                { "type": "icon", "icon": "mdi:train", "size": 13, "color": "#000000" },
-                { "type": "text", "text": "DVB", "size": 11, "weight": "bold", "color": "#000000" }
+                {
+                  "type": "icon",
+                  "icon": "mdi:clock-outline",
+                  "size": "=size.name * 0.9",
+                  "color": "#000000"
+                },
+                {
+                  "type": "text",
+                  "text": "=sched.updated",
+                  "size": "=size.name * 0.83",
+                  "weight": "bold",
+                  "color": "#000000"
+                },
+                {
+                  "type": "spacer"
+                },
+                {
+                  "type": "icon",
+                  "icon": "mdi:train",
+                  "size": "=size.name * 0.9",
+                  "color": "#000000"
+                },
+                {
+                  "type": "text",
+                  "text": "DVB",
+                  "size": "=size.name * 0.75",
+                  "weight": "bold",
+                  "color": "#000000"
+                }
               ]
             }
+          ],
+          "padding": [
+            0,
+            12
           ]
         }
-      ]
+      ],
+      "align": "stretch",
+      "let": {
+        "sched": "=data.schedule.stops[config.stop_id] ?? data.schedule.stops[data.schedule.default]",
+        "deps": "=filter(sched.departures ?? [], d => d.minutes >= num(config.min_minutes ?? 0))",
+        "shown": "=slice(deps, 0, num(config.max_departures ?? 6))"
+      }
     }
   ]
 }

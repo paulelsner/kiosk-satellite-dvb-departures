@@ -9,10 +9,16 @@ VVO API (`webapi.vvo-online.de/dm`), the same station data, but rendered nativel
 
 ![The Next Departures card on a kiosk dashboard](Screenshot.png)
 
+_Rendered headlessly through the app's own `DashboardCardView` at the size the harness uses (660 × 560 px) — the same
+`flutter test` loop as the golden images in `tools/render/`. Regenerate it with the Flutter section below._
+
 ## What it does
 
 - Shows the next departures of the configured station (up to `maxDepartures`, default 6): line, direction and
   the minutes until departure — live ones first, in time order. Delayed lines show a small orange `+N Min`.
+  The platform column ("Steig") is shown when the API provides it and the `showPlatform` setting is on (default).
+- **Every card picks its own station.** Add the card twice and give each instance a different **Stop ID** —
+  one kiosk can show Hauptbahnhof and Postplatz side by side. The plugin polls every stop its cards ask for.
 - **Cancelled departures are not hidden** — they appear dimmed with a "Cancelled" chip, at the bottom, keeping
   the live departures first.
 - **Departures leaving in fewer than `minMinutes` minutes are skipped** — set it to how long you need to reach
@@ -23,23 +29,50 @@ VVO API (`webapi.vvo-online.de/dm`), the same station data, but rendered nativel
 
 ### Where it sends data
 
-The plugin makes a single read-only request per refresh to the official DVB / VVO departure API
+The plugin makes a single read-only request per refresh and per stop to the official DVB / VVO departure API
 (`webapi.vvo-online.de/dm`) and sends nothing anywhere else — no accounts, no analytics, no telemetry. The only
-data sent is your configured Stop ID.
+data sent is the Stop IDs your cards are set to.
+
+Each refresh publishes one `schedule` channel to the dashboard: a small nested map of every polled stop,
+keyed by Stop ID (plus the plugin's default Stop ID as the fallback). Every card reads the entry for its own
+`Stop ID` and falls back to the default stop when that entry is missing — one atomic publish per refresh,
+which is why two cards set to two different stations always render in lockstep.
+
+Only the stops the cards name are polled — a card set to a stop drives that card, and a wrong Stop ID fails
+that card instead of silently rendering another station. The plugin's default stop is polled only when the plugin
+cannot read the cards' settings at all (an older Kiosk Satellite build).
 
 ## Requirements
 
 - Kiosk Satellite **2026.12.3** or newer.
 - A station with departures in the DVB / VVO registry.
 
+## Layout
+
+The card's font sizes are derived from the dashboard's text metrics (`size.name`, `size.state`, …), so the
+**Text scale** under Settings > Native Dashboards — and the card's own text scale — grow the card's text exactly as
+they would any built-in card. "Layout" sizes (padding, borders, radius, icon sizes) stay fixed.
+
 ## Settings
+
+The card's settings live on **each card instance** (open the card's settings on the dashboard), so two cards can
+show two different stations. The plugin keeps two settings of its own.
+
+### Card settings (per instance)
 
 | Key | Default | Range | Meaning |
 | --- | --- | --- | --- |
-| `stopId` | `33000037` | text | The stop ID of the station, e.g. 33000037 for Dresden Postplatz |
-| `minMinutes` | `0` | 0–60 min | Hide departures leaving in fewer than this many minutes. 0 shows them all; otherwise set it to how long you need to reach the station |
-| `maxDepartures` | `6` | 1–20 | How many departures the card shows (live ones first, cancelled ones last). 6 fits the default 12×6 card; more rows need a taller card |
-| `refreshInterval` | `60` | 15–300 seconds | Fallback refresh interval when the API offers no expiration time |
+| `Stop ID` | empty | text | The stop ID of the station this card shows, e.g. 33000028 for Hauptbahnhof. Leave empty to use the plugin's default stop |
+| `Show platform (Steig)` | `true` | on/off | Show the platform column next to the direction. Turn it off if the platform details are not needed |
+| `Minimum minutes` | `0` | 0–60 min | Hide departures leaving in fewer than this many minutes. 0 shows them all; otherwise set it to how long you need to reach the station |
+| `Max departures` | `6` | 1–20 | How many departures the card shows (live ones first, cancelled ones last). 6 fits the default 12×6 card; more rows need a taller card |
+
+### Plugin settings
+
+| Key | Default | Range | Meaning |
+| --- | --- | --- | --- |
+| `Default stop ID` | `33000037` | text | The stop a card shows when it does not set its own. The plugin polls it only when no card names a stop — cards set to a stop drive the requests |
+| `Refresh interval` | `60` | 15–300 seconds | Fallback refresh interval when the API offers no expiration time |
 
 ## Installation
 
@@ -58,8 +91,9 @@ Or search for `DVB Departures` in **Settings > Plugin Manager > Browse plugins**
    `dvb-departures-*.zip` (plus its `.zip.sha256`).
 2. On the kiosk, open **Plugin Manager**, switch to **Developer Tools** and install the ZIP.
 3. Turn on **Enable Plugins**, then turn on **DVB Departures**.
-4. Open **DVB Departures** and set the **Stop ID** of your station (see below).
-5. In a dashboard, choose **Add card** and select **Next Departures**.
+4. Open **DVB Departures** and turn it on.
+5. In a dashboard, choose **Add card** and select **Next Departures**, then set its **Stop ID** (see below).
+   Add the card again for a second station.
 
 ### From source
 
@@ -79,7 +113,7 @@ Then install the ZIP as in the manual path above. Building needs Python 3, a JDK
    — replace `Hauptbahnhof` with the name of your station.
 2. The answer is JSON; in each result the number after `"id":` is your stop ID (for Dresden Hauptbahnhof it is
    `33000028`; Dresden Postplatz is `33000037`, the default).
-3. Enter the number in the **Stop ID** setting of the plugin.
+3. Enter the number in the **Stop ID** setting of the card (or of the plugin, for the default stop).
 
 ## How to update
 
@@ -106,9 +140,66 @@ python3 tools/build.py           # produces dist/dvb-departures-<version>.zip
   `minAppVersion` carry the versioning. To check that the vendored SDK matches an application checkout, run
   `python3 tools/check-sdk.py /path/to/kiosk-satellite`. If Kiosk Satellite adds SDK methods later, re-copy
   `sdk/src/me/jxl/kiosk/plugins/*.java` from the current template and re-run the check and tests.
-- The plugin architecture: `DvbDeparturesPlugin` fetches the VVO station data and publishes it as card data. The
-  mapping is a pure function (`buildSchedule`) so it can be unit-tested on the JVM — keep it free of `org.json`,
-  `HttpURLConnection` and the Kiosk Satellite host.
+- The plugin architecture: `DvbDeparturesPlugin` fetches the VVO station data and publishes it as card data.
+  The mapping is a pure function (`buildSchedule`) so it can be unit-tested on the JVM — keep it free of
+  `org.json`, `HttpURLConnection` and the Kiosk Satellite host.
+
+### Rendering the card locally (Flutter golden test)
+
+The card is drawn by the Kiosk Satellite app itself, so the only way to see it exactly as a device does is to
+run the app's renderer. No emulator needed — a widget test renders the template headlessly to a PNG:
+
+1. Install Flutter (the app needs Dart SDK ≥ 3.12; 3.50.3 works):
+
+   ```sh
+   curl -L -o /tmp/flutter.tar.xz \
+     https://storage.googleapis.com/flutter_infra_release/releases/stable/linux/flutter_linux_3.50.3-stable.tar.xz
+   tar xf /tmp/flutter.tar.xz -C ~
+   export PATH=~/flutter/bin:$PATH
+   flutter --version
+   ```
+
+2. Get the app source and its assets:
+
+   ```sh
+   gh repo clone jxlarrea/kiosk-satellite /tmp/kiosk-satellite
+   cd /tmp/kiosk-satellite/app
+   flutter pub get
+   npm install && npm run build     # builds assets/remote-ui, which pubspec.yaml requires
+   ```
+
+3. Copy the bundled harness into the app and run it (it loads this repository's manifest and card
+   template, seeds `pluginCardData` with a fake schedule and renders two card instances — one per station —
+   through `DashboardCardView`):
+
+   ```sh
+   cp tools/render/dvb_render_test.dart /tmp/kiosk-satellite/app/test/
+   cd /tmp/kiosk-satellite/app
+   flutter test test/dvb_render_test.dart --update-goldens
+   # → test/goldens/dvb-departures.png, test/goldens/dvb-departures-postplatz.png
+   #   and test/goldens/icon.png (the plugin icon, 256 × 256)
+   ```
+
+   The harness reads this repository from `/home/paul/Git/kiosk-satellite-dvb-departures`; pass
+   `--dart-define=DVB_PLUGIN_ROOT=/path/to/this/repo` when it lives elsewhere.
+
+   Re-run it after every change to `assets/cards/next-departures.json` — the PNGs show exactly what a device
+   draws. Keep the harness in sync when the card's data shape changes. The `icon.png` golden is the plugin's
+   `assets/icon.png` — regenerate it with the same command and copy it over (`cp test/goldens/icon.png
+   assets/icon.png`).
+
+Layout gotchas the renderer has (read from `app/lib/ui/native_dashboard/template_view.dart`):
+
+- `row` and `column` blocks **ignore `padding` and `margin`** — put them on a `box` wrapper.
+- A `box` with `height` but no `width` is zero-width unless its parent column stretches
+  (`"align": "stretch"`); hairlines need that.
+- `flex` children become `Expanded`; a `spacer` without `size` becomes `Spacer()`.
+- `text` blocks default to `max_lines: 1` with an ellipsis; their `margin` is ignored too.
+- Expression values cannot contain `{}` map literals.
+- A `box`'s `align` only accepts the nine positions (`center`, `right`, `bottom-right`, …);
+  `end`/`start` silently do nothing there (`end` is valid on `row`/`column` cross axes only).
+- Gaps are inserted between *all* children, including `visible: false` ones — never switch
+  between two sibling variants with `visible`; give one block an expression instead.
 
 ## How to release
 

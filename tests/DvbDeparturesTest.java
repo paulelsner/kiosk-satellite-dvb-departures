@@ -120,6 +120,69 @@ public final class DvbDeparturesTest {
         Map<String, Object> otherData = DvbDeparturesPlugin.buildSchedule(otherRaw, NOW, 6, 0);
         Map<?, ?> otherDep = (Map<?, ?>) ((List<?>) otherData.get("departures")).get(0);
         assert "Ferry".equals(otherDep.get("pillLabel")) && "#464a56".equals(otherDep.get("pillColor")) : otherDep;
+        Map<String, Object> plusBus = departure("261", "Sebnitz", null, NOW + 100_000, NOW + 100_000);
+        plusBus.put("Mot", "PlusBus");
+        Map<String, Object> plusBusRaw = new LinkedHashMap<>(raw);
+        plusBusRaw.put("Departures", new ArrayList<>(java.util.Collections.singletonList(plusBus)));
+        Map<String, Object> plusBusData = DvbDeparturesPlugin.buildSchedule(plusBusRaw, NOW, 6, 0);
+        Map<?, ?> plusBusDep = (Map<?, ?>) ((List<?>) plusBusData.get("departures")).get(0);
+        assert "+BUS".equals(plusBusDep.get("pillLabel")) && "#A31977".equals(plusBusDep.get("pillColor")) : plusBusDep;
+        Map<String, Object> train = departure("8", "Hellerau", null, NOW + 100_000, NOW + 100_000);
+        train.put("Mot", "Train");
+        Map<String, Object> trainRaw = new LinkedHashMap<>(raw);
+        trainRaw.put("Departures", new ArrayList<>(java.util.Collections.singletonList(train)));
+        Map<String, Object> trainData = DvbDeparturesPlugin.buildSchedule(trainRaw, NOW, 6, 0);
+        Map<?, ?> trainDep = (Map<?, ?>) ((List<?>) trainData.get("departures")).get(0);
+        assert "Train".equals(trainDep.get("pillLabel")) && "#00A15E".equals(trainDep.get("pillColor")) : trainDep;
+
+        // Vehicle shapes: the official sign draws the tram as a rectangle and every other class as a circle.
+        assert !((Boolean) first.get("pillCircle")) : first;
+        assert (Boolean) busDep.get("pillCircle") : busDep;
+        assert (Boolean) otherDep.get("pillCircle") : otherDep;
+        assert (Boolean) trainDep.get("pillCircle") : trainDep;
+        Map<String, Object> metropolitan = departure("S1", "Meißen S-Bf. Triebischtal", null, NOW + 100_000, NOW + 100_000);
+        metropolitan.put("Mot", "metropolitan");
+        Map<String, Object> metropolitanRaw = new LinkedHashMap<>(raw);
+        metropolitanRaw.put("Departures", new ArrayList<>(java.util.Collections.singletonList(metropolitan)));
+        Map<String, Object> metropolitanData = DvbDeparturesPlugin.buildSchedule(metropolitanRaw, NOW, 6, 0);
+        Map<?, ?> metropolitanDep = (Map<?, ?>) ((List<?>) metropolitanData.get("departures")).get(0);
+        assert "S".equals(metropolitanDep.get("pillLabel")) : metropolitanDep;
+        assert "#009551".equals(metropolitanDep.get("pillColor")) : metropolitanDep;
+        assert (Boolean) metropolitanDep.get("pillCircle") : metropolitanDep;
+
+        // The stops every card asks for, read from the getCardSettings reply.
+        Map<String, Object> settings = new LinkedHashMap<>();
+        Map<String, Object> cards = new LinkedHashMap<>();
+        List<Object> cardListA = new ArrayList<>();
+        Map<String, Object> cardA = new LinkedHashMap<>();
+        cardA.put("stop_id", "33000037");
+        Map<String, Object> cardB = new LinkedHashMap<>();
+        cardB.put("stop_id", "33000012");
+        cardListA.add(cardA);
+        cardListA.add(cardB);
+        cards.put("next-departures", cardListA);
+        List<Object> cardListB = new ArrayList<>();
+        Map<String, Object> cardC = new LinkedHashMap<>();
+        cardC.put("stop_id", "33000037"); // the same stop again
+        cardListB.add(cardC);
+        cards.put("other-card", cardListB);
+        settings.put("cards", cards);
+        List<String> stops = DvbDeparturesPlugin.stopIdsFromCardSettings(settings, "99999999");
+        assert stops.size() == 2 && "33000037".equals(stops.get(0)) && "33000012".equals(stops.get(1)) : stops;
+        // No card names a stop: the plugin's default one stands in.
+        List<String> fallback = DvbDeparturesPlugin.stopIdsFromCardSettings(new LinkedHashMap<>(), "33000037");
+        assert fallback.size() == 1 && "33000037".equals(fallback.get(0)) : fallback;
+        // Blank stop ids are skipped.
+        Map<String, Object> blankSettings = new LinkedHashMap<>();
+        Map<String, Object> blankCards = new LinkedHashMap<>();
+        List<Object> blankList = new ArrayList<>();
+        Map<String, Object> blankCard = new LinkedHashMap<>();
+        blankCard.put("stop_id", "  ");
+        blankList.add(blankCard);
+        blankCards.put("next-departures", blankList);
+        blankSettings.put("cards", blankCards);
+        List<String> blankStops = DvbDeparturesPlugin.stopIdsFromCardSettings(blankSettings, "33000037");
+        assert blankStops.size() == 1 && "33000037".equals(blankStops.get(0)) : blankStops;
 
         System.out.println("DvbDeparturesTest: ok");
     }

@@ -41,9 +41,6 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
     static final String USER_AGENT = "KioskSatelliteDVBDepartures/1.0";
     static final String DEFAULT_STOP_ID = "33000037";
     static final int DEFAULT_REFRESH_SECONDS = 60;
-    static final int DEFAULT_MAX_DEPARTURES = 6;
-    static final int DEFAULT_MIN_MINUTES = 0;
-    static final int MAX_MIN_MINUTES = 60;
     static final int MIN_REFRESH_DELAY_SECONDS = 5;
     static final int MAX_REFRESH_DELAY_SECONDS = 300;
     static final int FETCH_TIMEOUT_MS = 15000;
@@ -53,14 +50,26 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
     private ScheduledFuture<?> nextTick;
     private String stopId = DEFAULT_STOP_ID;
     private int refreshSeconds = DEFAULT_REFRESH_SECONDS;
-    private int maxDepartures = DEFAULT_MAX_DEPARTURES;
-    private int minMinutes = DEFAULT_MIN_MINUTES;
+    /** The stops every card on the dashboards asks for — or the configured default stop when no card is known. */
+    private List<String> stopIds = java.util.Collections.singletonList(DEFAULT_STOP_ID);
+    /** False until getCardSettings answered once: the session may not be ready at start(). */
+    private boolean cardSettingsKnown = false;
+    /** Bumped on every schedule: the tick reschedules only if nothing newer was scheduled meanwhile. */
+    private long tickGeneration = 0;
+    /** Guards overlapping ticks (the timer thread and the refresh command). */
+    private final Object tickLock = new Object();
+    private boolean tickInProgress = false;
 
     @Override
     public synchronized void start(PluginHost host, Map<String, Object> settings) {
         this.host = host;
         configure(settings);
         host.log("DVB Departures started");
+        // The backup tick: the card-settings callback schedules the real tick on success,
+        // and cancels this one. A failed callback leaves this as the only tick, so the card
+        // is never left empty.
+        scheduleNext(5);
+        readCardSettings();
     }
 
     @Override
@@ -68,22 +77,24 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
         stopId = stringSetting(settings, "stopId", DEFAULT_STOP_ID);
         Object interval = settings.get("refreshInterval");
         refreshSeconds = interval instanceof Number ? Math.max(15, ((Number) interval).intValue()) : DEFAULT_REFRESH_SECONDS;
-        Object limit = settings.get("maxDepartures");
-        maxDepartures = limit instanceof Number ? Math.max(1, Math.min(20, ((Number) limit).intValue())) : DEFAULT_MAX_DEPARTURES;
-        Object minutes = settings.get("minMinutes");
-        minMinutes = minutes instanceof Number ? Math.max(0, Math.min(MAX_MIN_MINUTES, ((Number) minutes).intValue())) : DEFAULT_MIN_MINUTES;
-        scheduleNext(0);
+        stopIds = java.util.Collections.singletonList(stopId.trim().length() > 0 ? stopId.trim() : DEFAULT_STOP_ID);
+        host.subscribe("cards.settings");
         host.status("Fetching the next departures…", false);
     }
 
     @Override
     public void execute(String command, Map<String, Object> arguments) throws Exception {
         // The card shows whatever the plugin last published; a gesture can call this to refresh now.
-        if ("refresh".equals(command)) tick();
+        if ("refresh".equals(command)) guardedTick();
     }
 
     @Override
-    public void onEvent(String event, Map<String, Object> payload) throws Exception {}
+    public void onEvent(String event, Map<String, Object> payload) throws Exception {
+        if ("ks.cards.settings".equals(event)) {
+            readCardSettings();
+            scheduleNext(0);
+        }
+    }
 
     @Override
     public synchronized void stop() throws Exception {
@@ -101,39 +112,176 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
                 return thread;
             });
         }
+        long generation = ++tickGeneration;
         if (nextTick != null) nextTick.cancel(false);
-        nextTick = timer.schedule(this::tick, delaySeconds, TimeUnit.SECONDS);
+        nextTick = timer.schedule(() -> {
+            if (generation == tickGeneration) guardedTick();
+        }, delaySeconds, TimeUnit.SECONDS);
+    }
+
+    private void guardedTick() {
+        synchronized (tickLock) {
+            if (tickInProgress) {
+                return;
+            }
+            tickInProgress = true;
+        }
+        try {
+            tick();
+        } catch (Throwable error) {
+            try {
+                if (host != null) host.log("Tick failed: " + messageOf(error));
+            } catch (Throwable ignored) {
+            }
+        } finally {
+            synchronized (tickLock) {
+                tickInProgress = false;
+            }
+        }
     }
 
     private void tick() {
         if (host == null) return;
-        try {
-            Map<String, Object> data = fetchSchedule();
-            Object expiration = data.remove("expiration");
-            host.publishCardData("schedule", data);
-            host.status("Next departures loaded", false);
-            scheduleNext(delaySeconds(expiration));
-        } catch (Throwable error) {
-            Map<String, Object> data = new LinkedHashMap<>();
-            data.put("name", "DVB Departures");
-            data.put("updated", "");
-            data.put("error", "Could not reach the departure API: " + messageOf(error));
-            data.put("departures", new ArrayList<>());
-            host.publishCardData("schedule", data);
-            host.status("DVB departures failed: " + messageOf(error), true);
-            scheduleNext(refreshSeconds);
+        long myGeneration = tickGeneration;
+        List<String> poll = pollStops();
+        Long soonest = null;
+        boolean anyFailed = false;
+        Map<String, Object> stops = new LinkedHashMap<>();
+        for (String stop : poll) {
+            try {
+                Map<String, Object> data = fetchSchedule(stop);
+                Object expiration = data.remove("expiration");
+                stops.put(stop, data);
+                long ms = expiration instanceof Number
+                    ? ((Number) expiration).longValue() - System.currentTimeMillis()
+                    : refreshSeconds * 1000L;
+                if (soonest == null || ms < soonest) soonest = ms;
+            } catch (Throwable error) {
+                Map<String, Object> data = new LinkedHashMap<>();
+                data.put("name", "DVB Departures");
+                data.put("updated", "");
+                data.put("error", "Could not reach the departure API: " + messageOf(error));
+                data.put("departures", new ArrayList<>());
+                stops.put(stop, data);
+                anyFailed = true;
+            }
+        }
+        publishStops(stops);
+        if (!cardSettingsKnown) {
+            host.status("Card settings not answered — polling " + join(poll), false);
+            if (myGeneration == tickGeneration) scheduleNext(5);
+            return;
+        }
+        if (anyFailed && soonest == null) {
+            host.status("DVB departures failed", true);
+            if (myGeneration == tickGeneration) scheduleNext(refreshSeconds);
+        } else if (soonest == null) {
+            host.status("Next departures loaded, polling " + join(poll), false);
+            if (myGeneration == tickGeneration) scheduleNext(refreshSeconds);
+        } else {
+            host.status("Next departures loaded, polling " + join(poll), false);
+            if (myGeneration == tickGeneration) scheduleNext(delaySeconds(soonest));
         }
     }
 
-    private long delaySeconds(Object expiration) {
-        if (!(expiration instanceof Number)) return refreshSeconds;
-        long ms = ((Number) expiration).longValue() - System.currentTimeMillis();
-        if (ms <= 0) return MIN_REFRESH_DELAY_SECONDS;
-        return Math.max(MIN_REFRESH_DELAY_SECONDS, Math.min(MAX_REFRESH_DELAY_SECONDS, ms / 1000));
+    /** Publishes the nested schedule channel. */
+    private void publishStops(Map<String, Object> stops) {
+        Map<String, Object> root = new LinkedHashMap<>();
+        root.put("default", defaultStop());
+        root.put("stops", stops);
+        host.publishCardData("schedule", root);
     }
 
-    private Map<String, Object> fetchSchedule() throws IOException, JSONException {
-        String url = API + "?format=json&stopId=" + URLEncoder.encode(stopId, StandardCharsets.UTF_8.name()) + "&limit=50";
+    /** Joins stops for a status line. */
+    private static String join(List<String> stops) {
+        StringBuilder out = new StringBuilder();
+        for (String stop : stops) {
+            if (out.length() > 0) out.append(", ");
+            out.append(stop);
+        }
+        return out.toString();
+    }
+
+    /**
+     * The stops to poll this tick: the stops the cards name. The plugin's own default stop is polled only when the
+     * cards do not name one (an older Kiosk Satellite build), because stopIds falls back to it in that case. A
+     * wrong Stop ID is meant to fail loudly, not silently fall back to another station.
+     */
+    private List<String> pollStops() {
+        List<String> stops = new ArrayList<>();
+        for (String stop : stopIds) {
+            if (!stops.contains(stop)) stops.add(stop);
+        }
+        if (stops.isEmpty()) stops.add(defaultStop());
+        return stops;
+    }
+
+    /** The plugin's default stop, trimmed; null when it is blank. */
+    private String defaultStop() {
+        String trimmed = stopId == null ? "" : stopId.trim();
+        return trimmed.length() > 0 ? trimmed : DEFAULT_STOP_ID;
+    }
+
+    /** Asks KS what every card of this plugin is set to, and polls the stops they name. */
+    private void readCardSettings() {
+        if (host == null) return;
+        try {
+            host.executeCommand("getCardSettings", java.util.Collections.emptyMap(), (ok, data, error) -> {
+                if (!ok || !(data instanceof Map)) {
+                    cardSettingsKnown = false;
+                    return;
+                }
+                cardSettingsKnown = true;
+                List<String> stops = stopIdsFromCardSettings((Map<String, Object>) data, stopId);
+                synchronized (this) {
+                    boolean changed = !stops.equals(stopIds);
+                    if (changed) {
+                        stopIds = stops;
+                        host.log("Card settings name the stops: " + join(stops));
+                    }
+                    if (changed) scheduleNext(0);
+                }
+            });
+        } catch (Throwable error) {
+            cardSettingsKnown = false;
+        }
+    }
+
+    /**
+     * The stops the plugin's cards ask for, in the order they first appear, or the default stop when no
+     * card names one. Pure: it takes the {@code getCardSettings} reply and a fallback.
+     */
+    static List<String> stopIdsFromCardSettings(Map<String, Object> settings, String fallback) {
+        List<String> stops = new ArrayList<>();
+        Object cards = settings.get("cards");
+        if (cards instanceof Map) {
+            for (Object list : ((Map<?, ?>) cards).values()) {
+                if (!(list instanceof List)) continue;
+                for (Object card : (List<?>) list) {
+                    if (!(card instanceof Map)) continue;
+                    Object value = ((Map<?, ?>) card).get("stop_id");
+                    if (value == null) continue;
+                    String stop = String.valueOf(value).trim();
+                    if (stop.length() > 0 && !stops.contains(stop)) stops.add(stop);
+                }
+            }
+        }
+        if (stops.isEmpty() && fallback != null && fallback.trim().length() > 0) {
+            stops.add(fallback.trim());
+        }
+        return stops;
+    }
+
+    private long delaySeconds(Long soonestMillis) {
+        if (soonestMillis == null) return refreshSeconds;
+        if (soonestMillis <= 0) return MIN_REFRESH_DELAY_SECONDS;
+        long ms = Math.max(MIN_REFRESH_DELAY_SECONDS * 1000L,
+            Math.min(MAX_REFRESH_DELAY_SECONDS * 1000L, soonestMillis));
+        return Math.max(1, ms / 1000L);
+    }
+
+    private Map<String, Object> fetchSchedule(String stop) throws IOException, JSONException {
+        String url = API + "?format=json&stopId=" + URLEncoder.encode(stop, StandardCharsets.UTF_8.name()) + "&limit=50";
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
         connection.setRequestProperty("User-Agent", USER_AGENT);
         connection.setRequestProperty("Accept", "application/json");
@@ -144,7 +292,8 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
             int status = connection.getResponseCode();
             if (status < 200 || status >= 300) throw new IOException("HTTP " + status);
             String body = readBody(connection.getInputStream());
-            return buildSchedule(toPlain(new JSONObject(body)), System.currentTimeMillis(), maxDepartures, minMinutes);
+            // The cards filter by their own minMinutes and maxDepartures; the plugin only sorts and caps.
+            return buildSchedule(toPlain(new JSONObject(body)), System.currentTimeMillis(), 20, 0);
         } finally {
             connection.disconnect();
         }
@@ -177,6 +326,7 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
                 departure.put("mode", mode);
                 departure.put("pillLabel", pillLabel(mode));
                 departure.put("pillColor", pillColor(mode));
+                departure.put("pillCircle", pillCircle(mode));
                 Object platform = raw.get("Platform");
                 if (platform instanceof Map) {
                     String platformName = string(((Map<String, Object>) platform).get("Name"), "");
@@ -216,20 +366,34 @@ public final class DvbDeparturesPlugin implements KioskPlugin {
 
     /** What the small pill above the line shows: the vehicle class in the card's own words, not the raw Mot key. */
     static String pillLabel(String mode) {
-        if (mode == null) return "";
-        String m = mode.trim();
+        String m = lowerTrimmed(mode);
         if (m.length() == 0) return "";
-        if ("Tram".equals(m)) return "Tram";
-        if ("CityBus".equals(m) || "Bus".equals(m)) return "BUS";
-        return m;
+        if (m.startsWith("tram")) return "Tram";
+        if ("citybus".equals(m) || "bus".equals(m)) return "BUS";
+        if ("plusbus".equals(m)) return "+BUS";
+        if (m.startsWith("metropolitan")) return "S";
+        if (m.startsWith("train")) return "Train";
+        return mode == null ? "" : mode.trim();
     }
 
-    /** The official DVB badge colors: tram red, bus teal, everything else neutral slate. */
+    /** The official sign draws the tram as a rectangle and every other vehicle class as a circle; we mirror that. */
+    static boolean pillCircle(String mode) {
+        String m = lowerTrimmed(mode);
+        return m.length() == 0 || !m.startsWith("tram");
+    }
+
+    private static String lowerTrimmed(String mode) {
+        return mode == null ? "" : mode.trim().toLowerCase(Locale.US);
+    }
+
+    /** The official DVB badge colors from the m.dvb.de source: tram red, bus teal, plus bus purple, train green, everything else neutral slate. */
     static String pillColor(String mode) {
-        if (mode == null) return "#464a56";
-        String m = mode.trim();
-        if ("Tram".equals(m)) return "#DD0B2F";
-        if ("CityBus".equals(m) || "Bus".equals(m)) return "#005E79";
+        String m = lowerTrimmed(mode);
+        if (m.startsWith("tram")) return "#DD0B2F";
+        if ("citybus".equals(m) || "bus".equals(m)) return "#005E79";
+        if ("plusbus".equals(m)) return "#A31977";
+        if (m.startsWith("metropolitan")) return "#009551";
+        if (m.startsWith("train")) return "#00A15E";
         return "#464a56";
     }
 

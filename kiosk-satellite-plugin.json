@@ -12,39 +12,17 @@
   "license": "Apache-2.0",
   "icon": "icon.png",
   "capabilities": [
-    "dashboard.card"
+    "dashboard.card",
+    "host.read"
   ],
   "settings": [
     {
       "key": "stopId",
       "type": "string",
-      "title": "Stop ID",
+      "title": "Default stop ID",
       "default": "33000037",
       "group": "Station",
-      "description": "The stop ID of the DVB / VVO station, e.g. 33000037 for Dresden Postplatz. See the README for how to find yours."
-    },
-    {
-      "key": "minMinutes",
-      "type": "number",
-      "title": "Minimum minutes",
-      "default": 0,
-      "min": 0,
-      "max": 60,
-      "step": 1,
-      "unit": "min",
-      "group": "Station",
-      "description": "Hides departures leaving in fewer than this many minutes. 0 shows every departure; set it to how long you need to reach the station, e.g. 5."
-    },
-    {
-      "key": "maxDepartures",
-      "type": "number",
-      "title": "Max departures",
-      "default": 6,
-      "min": 1,
-      "max": 20,
-      "step": 1,
-      "group": "Station",
-      "description": "How many departures the card shows, live ones first, cancelled ones last."
+      "description": "The stop the cards show when a card does not set its own. Each card picks its stop under its own settings, so two cards can show two different stations."
     },
     {
       "key": "refreshInterval",
@@ -71,7 +49,40 @@
         "size": {
           "columns": 12,
           "rows": 6
-        }
+        },
+        "settings": [
+          {
+            "key": "stop_id",
+            "type": "text",
+            "name": "Stop ID (empty = plugin default stop)",
+            "default": "",
+            "placeholder": "33000028"
+          },
+          {
+            "key": "show_platform",
+            "type": "switch",
+            "name": "Show platform (Steig)",
+            "default": true
+          },
+          {
+            "key": "min_minutes",
+            "type": "number",
+            "name": "Minimum minutes",
+            "default": 0,
+            "min": 0,
+            "max": 60,
+            "step": 1
+          },
+          {
+            "key": "max_departures",
+            "type": "number",
+            "name": "Max departures",
+            "default": 6,
+            "min": 1,
+            "max": 20,
+            "step": 1
+          }
+        ]
       }
     ]
   }
